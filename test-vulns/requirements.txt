@@ -1,0 +1,46 @@
+# SORK Test Application Dependencies
+# SORK: Fixed — all packages updated to patched versions
+
+# ═══════════════════════════════════════════════════════════════
+# ✅ FIXED: Flask updated to patched version
+# Previously Flask==1.1.2 — CVE-2023-30861
+# ═══════════════════════════════════════════════════════════════
+Flask==3.1.3
+
+
+# ═══════════════════════════════════════════════════════════════
+# ✅ FIXED: Jinja2 updated to patched version
+# Previously Jinja2==2.11.0 — CVE-2024-56326, CVE-2025-27516
+# ═══════════════════════════════════════════════════════════════
+Jinja2==3.1.6
+
+
+# ═══════════════════════════════════════════════════════════════
+# ✅ FIXED: urllib3 updated to patched version
+# Previously urllib3==1.26.0 — 9 CVEs including DoS, SSL bypass
+# ═══════════════════════════════════════════════════════════════
+urllib3==2.6.3
+
+
+# ═══════════════════════════════════════════════════════════════
+# ✅ FIXED: requests updated to patched version
+# Previously requests==2.25.1 — CVE-2024-47081, CVE-2024-35195
+# ═══════════════════════════════════════════════════════════════
+requests==2.32.5
+
+
+# ═══════════════════════════════════════════════════════════════
+# ✅ FIXED: PyYAML updated to patched version
+# Previously PyYAML==5.3.1 — CVE-2020-14343
+# ═══════════════════════════════════════════════════════════════
+PyYAML==6.0.3
+
+
+# ═══════════════════════════════════════════════════════════════
+# SAFE VERSIONS (all now applied)
+# ═══════════════════════════════════════════════════════════════
+# Flask==3.1.3
+# Jinja2==3.1.6
+# urllib3==2.6.3
+# requests==2.32.5
+# PyYAML==6.0.3
