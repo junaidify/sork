@@ -1,0 +1,84 @@
+# SORK MR Review Instructions for GitLab Duo
+# Converted from config/mr-review.yml to GitLab Duo format
+
+version: v1
+
+rules:
+  - name: "Security Review First"
+    description: "SORK security fixes require security-focused review before functionality review."
+    match:
+      labels:
+        - security-fix
+      source_branch_pattern: "^fix/"
+    checklist:
+      - "Vulnerability addressed (check linked issue)"
+      - "Fix is minimal (no scope creep)"
+      - "CWE ID referenced in comments"
+      - "No new vulnerabilities introduced"
+      - "Input validation added if needed"
+      - "Output sanitization applied if needed"
+      - "Tests updated/added"
+      - "Dependencies updated safely (not latest major version)"
+
+  - name: "No Hardcoded Secrets"
+    description: "Block MRs that introduce hardcoded secrets."
+    match:
+      any_merge_request: true
+    patterns:
+      - "API_KEY\\s*=\\s*['\"][^'\"]+['\"]"
+      - "SECRET\\s*=\\s*['\"][^'\"]+['\"]"
+      - "PASSWORD\\s*=\\s*['\"][^'\"]+['\"]"
+      - "TOKEN\\s*=\\s*['\"][^'\"]+['\"]"
+      - "PRIVATE_KEY\\s*=\\s*['\"][^'\"]+['\"]"
+    action: block
+    message: "Hardcoded secret detected. Use environment variables instead."
+
+  - name: "No Injection Vulnerabilities"
+    description: "Check for SQL/command injection patterns."
+    match:
+      file_extensions:
+        - py
+        - js
+        - java
+        - go
+    unsafe_patterns:
+      - description: "SQL string concatenation"
+        pattern: "f['\"]SELECT|f['\"]INSERT|f['\"]UPDATE|f['\"]DELETE"
+      - description: "Shell injection"
+        pattern: "os\\.system\\(.*\\+|subprocess\\.call\\(.*shell=True"
+      - description: "Eval of user input"
+        pattern: "eval\\(|exec\\("
+
+  - name: "Dependency Update Safety"
+    description: "Ensure dependency updates use patched versions, not latest major."
+    match:
+      files:
+        - requirements.txt
+        - package.json
+        - Gemfile
+        - go.mod
+    checklist:
+      - "Update to patched version, not latest major"
+      - "Changelog checked for breaking changes"
+      - "Full test suite passes after update"
+      - "No new vulnerabilities introduced"
+
+  - name: "SORK MR Linking"
+    description: "SORK-generated MRs must have complete issue and vulnerability linking."
+    match:
+      source_branch_pattern: "^fix/.*sork"
+    required_in_description:
+      - "Closes #"
+      - "CWE-"
+    checklist:
+      - "Links to triage issue"
+      - "Vulnerability IDs in description"
+      - "Commit messages reference issue ID"
+
+approvals:
+  required: 1
+  authors_can_approve: false
+  require_all_discussions_resolved: true
+  security_fixes:
+    required: 1
+    minimum_role: Maintainer

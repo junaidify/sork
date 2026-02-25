@@ -1,0 +1,251 @@
+# SORK MR Review Instructions
+# Security-focused code review guidelines for merge requests
+
+rules:
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 1: Security Review First
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Security Review First"
+    priority: 1
+    triggers:
+      - label: "security-fix"
+      - author: "SORK Remediation"
+      - source: "SORK"
+
+    instructions: |
+      This is a SORK security fix. Review for security first, then functionality.
+
+      Checklist:
+      - [ ] Vulnerability addressed (check linked issue)
+      - [ ] Fix is minimal (no scope creep)
+      - [ ] CWE ID referenced in comments
+      - [ ] No new vulnerabilities introduced
+      - [ ] Input validation added if needed
+      - [ ] Output sanitization applied if needed
+      - [ ] Error handling improved
+      - [ ] Tests updated/added
+      - [ ] Dependencies updated safely (not latest major version)
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 2: Secrets Scanning Required
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Secrets Scanning Required"
+    priority: 2
+    triggers:
+      - any_merge_request: true
+
+    instructions: |
+      Ensure NO hardcoded secrets in any MR:
+
+      Check for:
+      - API keys, tokens, passwords
+      - Private keys, certificates
+      - Database credentials
+      - Cloud provider credentials (AWS, Azure, GCP)
+      - OAuth secrets, JWT secrets
+
+      If secrets found:
+      - BLOCK the MR
+      - Request removal
+      - Rotate the exposed secret immediately
+      - Check git history for exposure
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 3: No Injection Vulnerabilities
+  # ═════════════════════════════════════════════════════════════════
+  - name: "No SQL/Command Injection"
+    priority: 2
+    triggers:
+      - file_pattern: "*.py|*.js|*.java|*.go"
+
+    instructions: |
+      Review for injection vulnerabilities:
+
+      ❌ UNSAFE patterns:
+      - String concatenation in SQL: f"SELECT * FROM users WHERE id = {id}"
+      - String interpolation in shell: f"bash {user_input}"
+      - Template injection: eval(), exec(), etc.
+
+      ✅ SAFE patterns:
+      - Parameterized queries: cursor.execute("SELECT * FROM users WHERE id = %s", (id,))
+      - Shell escaping: subprocess.run(["bash", "-c", cmd], shell=False)
+      - No eval/exec of user input
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 4: Authentication & Authorization
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Auth/Authz Checks Required"
+    priority: 2
+    triggers:
+      - file_pattern: "routes/**|controllers/**|handlers/**"
+
+    instructions: |
+      For any new endpoint or route:
+
+      - [ ] Is authentication middleware applied?
+      - [ ] Is authorization checked (not just authentication)?
+      - [ ] Are rate limits enforced?
+      - [ ] Is input validated before processing?
+      - [ ] Are error messages generic (not revealing system info)?
+
+      Questions to ask:
+      - Can an unauthenticated user access this?
+      - Can a user access another user's data (IDOR)?
+      - Is this rate-limited against brute force?
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 5: Dependency Updates
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Dependency Update Safety"
+    priority: 2
+    triggers:
+      - file_pattern: "requirements.txt|package.json|Gemfile|go.mod"
+
+    instructions: |
+      For any dependency updates:
+
+      - [ ] Update to PATCHED version, not latest major
+      - [ ] Check changelog for breaking changes
+      - [ ] Run full test suite after update
+      - [ ] Verify no new vulnerabilities introduced
+      - [ ] Lock file updated (if applicable)
+
+      Example:
+      ❌ lodash@4.17.19 → lodash@5.0.0 (breaking changes)
+      ✅ lodash@4.17.19 → lodash@4.17.21 (patched version)
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 6: Code Quality
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Code Quality Standards"
+    priority: 1
+    triggers:
+      - any_merge_request: true
+
+    instructions: |
+      Verify code quality:
+
+      - [ ] No console.log in production code
+      - [ ] No commented-out code
+      - [ ] No unused imports/variables
+      - [ ] Naming: camelCase variables, PascalCase classes
+      - [ ] Error messages are helpful but not revealing
+      - [ ] Comments reference CWE IDs for security fixes
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 7: Testing
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Testing Requirements"
+    priority: 2
+    triggers:
+      - author: "SORK Remediation"
+
+    instructions: |
+      For SORK security fixes:
+
+      - [ ] Unit tests pass
+      - [ ] Integration tests pass
+      - [ ] Security test added for the specific vulnerability
+      - [ ] No regression in existing tests
+      - [ ] Coverage maintained or improved
+
+      For example, if fixing SQL injection:
+      ```python
+      def test_sql_injection_prevented():
+          # Attempt injection and verify it's treated as literal string
+          result = query_users(id="'; DROP TABLE users; --")
+          assert len(result) == 0  # Not executed, just treated as value
+      ```
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 8: Linked Issues
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Proper Linking Required"
+    priority: 1
+    triggers:
+      - author: "SORK Remediation"
+
+    instructions: |
+      SORK MRs must have complete linking:
+
+      - [ ] Links to triage issue (Closes #XXX)
+      - [ ] Vulnerability IDs in description
+      - [ ] All addressed vulnerabilities linked in MR
+      - [ ] Commit messages reference issue ID
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 9: Documentation
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Documentation for Complex Fixes"
+    priority: 1
+    triggers:
+      - author: "SORK Remediation"
+
+    instructions: |
+      If fix is complex:
+
+      - [ ] Inline comments explain the fix
+      - [ ] CWE ID referenced in comment
+      - [ ] Why this fix was chosen (not alternatives)
+      - [ ] Any manual testing steps documented
+
+      Example:
+      ```python
+      # SORK: Fixed CWE-89 (SQL Injection)
+      # Changed from string concatenation to parameterized query
+      # This prevents malicious SQL in user_id from being executed
+      cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+      ```
+
+  # ═════════════════════════════════════════════════════════════════
+  # RULE 10: Approval Rules
+  # ═════════════════════════════════════════════════════════════════
+  - name: "Approval Before Merge"
+    priority: 1
+    triggers:
+      - author: "SORK Remediation"
+
+    instructions: |
+      SORK MRs require:
+
+      1. Code review approval (minimum 1)
+      2. All checks passing (tests, linting, security)
+      3. SORK Keeper verification (green checkmark ✓)
+      4. No conflicting changes
+      5. All conversations resolved
+
+      Blocking issues:
+      🔴 Secrets found
+      🔴 Security vulnerabilities introduced
+      🔴 Tests failing
+      🔴 SORK Keeper marked as unsafe
+
+# ═════════════════════════════════════════════════════════════════
+# DEFAULT REVIEWERS
+# ═════════════════════════════════════════════════════════════════
+
+default_reviewers:
+  - label: "security-fix"
+    teams:
+      - security-team
+  - label: "backend"
+    teams:
+      - backend-team
+  - label: "frontend"
+    teams:
+      - frontend-team
+
+# ═════════════════════════════════════════════════════════════════
+# APPROVAL CONFIGURATION
+# ═════════════════════════════════════════════════════════════════
+
+approvals:
+  required_approvals: 1
+  authors_can_approve: false
+  require_all_discussions_resolved: true
+  disable_overriding_approvers_rules: false
+
+  # Require specific type of approval for security fixes
+  security_fixes:
+    required_approvals: 1
+    minimum_role: "Maintainer"

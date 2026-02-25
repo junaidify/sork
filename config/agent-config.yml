@@ -1,0 +1,253 @@
+# SORK Agent Configuration
+# Security Orchestration, Remediation & Keeping
+
+# ═════════════════════════════════════════════════════════════════
+# ENVIRONMENT & DEPENDENCIES
+# ═════════════════════════════════════════════════════════════════
+
+image: python:3.11-slim
+
+setup_script:
+  - apt-get update && apt-get install -y --no-install-recommends git curl jq
+  - pip install --no-cache-dir --upgrade pip setuptools
+  - echo "✓ SORK Environment Ready"
+  - echo "  Security Orchestration, Remediation & Keeping"
+
+# ═════════════════════════════════════════════════════════════════
+# CACHING (for faster reruns)
+# ═════════════════════════════════════════════════════════════════
+
+cache:
+  key:
+    files:
+      - config/agent-config.yml
+  prefix: sork-cache
+  paths:
+    - .cache/pip
+  policy: pull-push
+
+# ═════════════════════════════════════════════════════════════════
+# AGENT 1: SORK TRIAGE
+# ═════════════════════════════════════════════════════════════════
+
+agents:
+  - name: "SORK Triage"
+    display_name: "🔒 SORK Triage"
+    description: |
+      Analyzes and triages security vulnerabilities.
+      Separates false positives from real threats.
+      Creates prioritized vulnerability reports.
+
+    version: "1.0.0"
+
+    # Agent permissions
+    abilities:
+      - list_vulnerabilities
+      - get_vulnerability_details
+      - get_security_findings
+      - dismiss_vulnerability
+      - confirm_vulnerability
+      - update_severity
+      - read_files
+      - search_code
+      - create_issues
+      - link_vulnerabilities
+
+    # System prompt (loaded from agents/triage.md)
+    system_prompt_file: "agents/triage.md"
+
+    # Triggers
+    triggers:
+      - event: "pipeline_complete"
+        condition: "security_scan_found_vulnerabilities"
+      - event: "mention"
+        pattern: "@sork-triage"
+
+    # Output configuration
+    output:
+      format: "markdown"
+      signature: "✓ SORK Triage 🔒"
+      log_to_issue: true
+      create_summary: true
+
+    # Timeout and retry
+    timeout_minutes: 30
+    allow_failure: false
+
+# ═════════════════════════════════════════════════════════════════
+# AGENT 2: SORK REMEDIATION
+# ═════════════════════════════════════════════════════════════════
+
+  - name: "SORK Remediation"
+    display_name: "🔧 SORK Remediation"
+    description: |
+      Generates and commits security fixes.
+      Creates merge requests with proper linking.
+      Follows minimal-change principle.
+
+    version: "1.0.0"
+
+    abilities:
+      - read_files
+      - edit_files
+      - search_code
+      - create_files
+      - create_commits
+      - create_merge_requests
+      - link_vulnerabilities
+      - run_tests
+      - lint_code
+
+    system_prompt_file: "agents/remediation.md"
+
+    triggers:
+      - event: "issue_labeled"
+        label: "ready-to-fix"
+      - event: "mention"
+        pattern: "@sork-remediation"
+
+    output:
+      format: "markdown"
+      signature: "✓ SORK Remediation 🔧"
+      log_to_mr: true
+      link_vulnerabilities: true
+
+    timeout_minutes: 45
+    allow_failure: false
+
+# ═════════════════════════════════════════════════════════════════
+# AGENT 3: SORK KEEPER
+# ═════════════════════════════════════════════════════════════════
+
+  - name: "SORK Keeper"
+    display_name: "✔️ SORK Keeper"
+    description: |
+      Verifies security fixes are effective.
+      Monitors pipeline and security scans.
+      Maintains audit trail of all verifications.
+
+    version: "1.0.0"
+
+    abilities:
+      - get_merge_request
+      - get_pipeline_status
+      - get_job_logs
+      - list_vulnerabilities
+      - list_security_findings
+      - create_mr_notes
+      - update_issues
+      - monitor_pipeline
+
+    system_prompt_file: "agents/keeper.md"
+
+    triggers:
+      - event: "mr_created"
+        source: "SORK Remediation"
+      - event: "pipeline_complete"
+        mr_source: "SORK Remediation"
+      - event: "mention"
+        pattern: "@sork-keeper"
+
+    output:
+      format: "markdown"
+      signature: "✓ SORK Keeper ✔️"
+      log_to_mr: true
+      create_report: true
+      update_triage_issue: true
+
+    timeout_minutes: 60
+    allow_failure: false
+
+# ═════════════════════════════════════════════════════════════════
+# GLOBAL SETTINGS
+# ═════════════════════════════════════════════════════════════════
+
+global:
+  project_name: "SORK"
+  project_description: "Security Orchestration, Remediation & Keeping"
+
+  # Severity labels
+  severities:
+    critical: { color: "#e82e2e", priority: 1 }
+    high: { color: "#ff6600", priority: 2 }
+    medium: { color: "#ffeb3b", priority: 3 }
+    low: { color: "#0066cc", priority: 4 }
+
+  # Notification settings
+  notifications:
+    on_critical: "immediate"
+    on_high: "daily_digest"
+    on_medium: "weekly_digest"
+
+  # Audit trail
+  audit:
+    log_all_actions: true
+    require_signatures: true
+    retention_days: 365
+
+# ═════════════════════════════════════════════════════════════════
+# WORKFLOW: S → O+R → K
+# ═════════════════════════════════════════════════════════════════
+
+workflow:
+  name: "SORK Full Lifecycle"
+
+  stages:
+    - name: "Triage"
+      agent: "SORK Triage"
+      input:
+        - vulnerability_list
+        - security_findings
+      output:
+        - triage_issue
+        - confirmed_vulnerabilities
+      on_success: "await_remediation"
+      on_failure: "alert_security_team"
+
+    - name: "Remediation"
+      agent: "SORK Remediation"
+      input:
+        - confirmed_vulnerabilities
+        - triage_issue
+      output:
+        - merge_request
+        - fix_commits
+        - linked_vulnerabilities
+      on_success: "await_keeper_verification"
+      on_failure: "request_manual_fix"
+
+    - name: "Keeping"
+      agent: "SORK Keeper"
+      input:
+        - merge_request
+        - pipeline_results
+        - security_scans
+      output:
+        - verification_report
+        - audit_trail
+        - deployment_readiness
+      on_success: "ready_to_merge"
+      on_failure: "block_merge"
+
+# ═════════════════════════════════════════════════════════════════
+# LOGGING & DEBUGGING
+# ═════════════════════════════════════════════════════════════════
+
+logging:
+  level: "INFO"
+  format: "structured"
+  destinations:
+    - type: "file"
+      path: ".sork/logs/agents.log"
+    - type: "gitlab_issue"
+      create_on_error: true
+    - type: "stdout"
+      verbose: false
+
+# ═════════════════════════════════════════════════════════════════
+# VERSION HISTORY
+# ═════════════════════════════════════════════════════════════════
+
+version: "1.0.0"
+last_updated: "2026-03-24"
+maintained_by: "SORK Team"

@@ -1,0 +1,22 @@
+# SORK Agent Configuration
+# Execution environment for GitLab Duo Agent Platform flows
+
+version: v1
+
+execution:
+  image: python:3.11-slim
+  setup_script: |
+    pip install --no-cache-dir bandit pylint
+  timeout: 600
+
+cache:
+  paths:
+    - .cache/pip
+
+variables:
+  SORK_VERSION: "2.0.0"
+  SORK_LOG_LEVEL: "info"
+
+# Runner requirements
+tags:
+  - gitlab--duo
