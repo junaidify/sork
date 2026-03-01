@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sork"
+version = "1.0.0"
+description = "SORK — Security Orchestration, Remediation & Keeping"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "SORK Team"}
+]
+
+dependencies = [
+    "bandit>=1.7.0",
+    "click>=8.0.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+]
+
+[project.scripts]
+sork-triage = "triage_agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["triage_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
